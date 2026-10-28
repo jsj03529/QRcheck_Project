@@ -1,0 +1,167 @@
+/*
+ * [style.css] 모든 화면의 디자인
+ *
+ * 맨 위 :root 에 색과 글꼴을 변수로 모아 두었다. 색을 바꾸고 싶으면 여기만 고치면 된다.
+ *   --ink    글자·버튼 색          --bg      배경
+ *   --board  번호표 남색 배경      --led     번호표 숫자 주황색
+ *   --dots   번호표 숫자 글꼴(Doto, 전광판 같은 점 글꼴)
+ *
+ * 아래는 화면 부분별로 나뉘어 있다: 공통 레이아웃 → 입력 폼 → 번호표 → 개발용 QR
+ */
+:root {
+  --bg: #E6EAED;
+  --surface: #FFFFFF;
+  --ink: #17202A;
+  --muted: #56616D;
+  --line: #C6CFD7;
+  --board: #1B2631;
+  --board-line: #2C3A47;
+  --led: #FFB547;
+  --led-soft: #B8925A;
+  --danger: #B42318;
+  --sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --dots: "Doto", "Courier New", ui-monospace, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, p, dl, dd, ol { margin: 0; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+a { color: var(--ink); text-underline-offset: 3px; }
+
+/* ------------------------------------------------------------ 공통 레이아웃 */
+.phone {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: calc(40px + env(safe-area-inset-top)) 20px calc(48px + env(safe-area-inset-bottom));
+}
+.phone-date { color: var(--muted); font-size: 15px; }
+.phone-head h1, .message h1 {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  margin-top: 4px;
+}
+.phone-sub { margin-top: 8px; color: var(--muted); font-size: 15px; }
+.message p { margin-top: 12px; color: var(--muted); font-size: 17px; }
+.empty { margin-top: 24px; color: var(--muted); }
+
+/* ------------------------------------------------------------ 입력 폼 */
+.stack-form { margin-top: 32px; display: grid; gap: 20px; }
+.field { display: grid; gap: 8px; }
+.field label { font-weight: 500; font-size: 15px; }
+.field input {
+  width: 100%;
+  height: 56px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 18px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+}
+.field input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(23, 32, 42, 0.12); }
+.field input[aria-invalid="true"] { border-color: var(--danger); }
+input[inputmode="numeric"] { font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
+input[inputmode="numeric"]::placeholder { letter-spacing: normal; }
+
+.dup {
+  border: 2px dashed var(--muted);
+  border-radius: 16px;
+  padding: 16px;
+  display: grid;
+  gap: 14px;
+}
+.dup-note { font-size: 15px; color: var(--muted); }
+
+.error { color: var(--danger); font-size: 15px; margin-bottom: -8px; }
+.error:empty { display: none; }
+
+button[type="submit"] {
+  height: 60px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+button[type="submit"]:disabled { opacity: 0.6; cursor: progress; }
+
+/* ------------------------------------------------------------ 번호표 */
+.ticket {
+  margin-top: 32px;
+  background: var(--board);
+  color: var(--led);
+  border-radius: 20px;
+  padding: 28px 24px 26px;
+  text-align: center;
+  -webkit-mask: radial-gradient(circle 13px at 0 62%, transparent 98%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle 13px at 100% 62%, transparent 98%, #000) right / 51% 100% no-repeat;
+          mask: radial-gradient(circle 13px at 0 62%, transparent 98%, #000) left / 51% 100% no-repeat,
+                radial-gradient(circle 13px at 100% 62%, transparent 98%, #000) right / 51% 100% no-repeat;
+}
+.ticket-status { color: #fff; font-size: 20px; font-weight: 600; }
+.ticket-code {
+  font-family: var(--dots);
+  font-weight: 900;
+  font-size: 96px;
+  line-height: 1.05;
+  margin: 14px 0 10px;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.ticket-name {
+  color: var(--led-soft);
+  font-size: 17px;
+  padding-bottom: 18px;
+  border-bottom: 2px dashed var(--board-line);
+}
+.ticket-hint { margin-top: 18px; color: #D5DCE2; font-size: 15px; }
+.ticket.is-shown { animation: ticket-in 420ms cubic-bezier(.2, .8, .2, 1); }
+@keyframes ticket-in {
+  from { opacity: 0; transform: translateY(16px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ------------------------------------------------------------ 개발용 QR */
+.dev-mode { margin-top: 24px; font-weight: 500; }
+.dev .error { margin-top: 12px; }
+.dev-qrs { list-style: none; padding: 0; margin-top: 20px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.dev-qr-item.is-today { grid-column: 1 / -1; }
+.dev-qr-label { font-size: 14px; color: var(--muted); }
+.dev-qr-item.is-today .dev-qr-label { font-size: 16px; font-weight: 600; color: var(--ink); }
+.dev-qr {
+  margin-top: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+}
+.dev-qr-item.is-today .dev-qr { padding: 24px; border: 2px solid var(--ink); }
+.dev-qr svg { width: 100%; height: auto; display: block; }
+.dev-qr svg path { fill: var(--ink); }
+.dev-url { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.dev-url a { color: var(--muted); }
+.dev-members { margin-top: 28px; display: grid; gap: 6px; font-size: 15px; color: var(--muted); }
+.dev-members h2 { font-size: 16px; font-weight: 600; color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket.is-shown { animation: none; }
+}

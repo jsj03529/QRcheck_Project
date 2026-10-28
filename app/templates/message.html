@@ -1,0 +1,12 @@
+{#
+  [message.html] 안내 화면 한 장 (제목 + 문장 한 줄)
+  쓰이는 곳: 첫 화면(/), "출석할 수 없어요"(지난 활동일 QR, 출석 시간 아님 등)
+#}
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<main class="phone message">
+  <h1>{{ title }}</h1>
+  <p>{{ body }}</p>
+</main>
+{% endblock %}
