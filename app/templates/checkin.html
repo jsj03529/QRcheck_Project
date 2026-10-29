@@ -1,0 +1,58 @@
+{#
+  [checkin.html] 출석 페이지 (QR을 찍으면 열리는 화면, 휴대폰 크기 기준)
+
+  main.py의 checkin_page()가 이 파일에 값을 채워서 보낸다.
+    {{ date }}                오늘 날짜 (예: 10월 28일 수요일)
+    {{ title }}               활동일 이름 (예: 정기 모임)
+    {{ token }}               QR 토큰. 화면에는 안 보이고, 출석하기를 누를 때 서버로 다시 보낸다.
+    {{ require_student_id }}  True면 처음부터 학번 칸을 보여줌
+
+  화면 구성 (위에서 아래로)
+    이름 칸 → 점선 '학번' 칸(DB에 같은 이름이 있을 때만) → 안내 문구 → 출석하기 버튼
+    출석이 되면 위 폼은 숨고, 아래 번호표(ticket)가 나타난다. (checkin.js가 처리)
+#}
+{% extends "base.html" %}
+{% block title %}출석하기{% endblock %}
+{% block content %}
+<main class="phone">
+  <header class="phone-head">
+    <p class="phone-date">{{ date }}</p>
+    <h1>{{ title }} 출석</h1>
+  </header>
+
+  {# data-token: QR 토큰을 화면에 숨겨 두는 곳. checkin.js가 form.dataset.token 으로 읽는다. #}
+  <form id="checkin-form" class="stack-form" novalidate
+        data-token="{{ token }}" data-require-student-id="{{ 'true' if require_student_id else 'false' }}">
+    <div class="field">
+      <label for="name">이름</label>
+      <input id="name" name="name" type="text" autocomplete="name" autocapitalize="off"
+             spellcheck="false" placeholder="예: 김준혁" required>
+    </div>
+
+    {# 학번 칸: 처음엔 숨겨져 있다가(hidden) 서버가 need_student_id 라고 답하면 나타난다 #}
+    <div class="dup" id="dup" {% if not require_student_id %}hidden{% endif %}>
+      <p class="dup-note" id="dup-note">
+        {% if require_student_id %}본인 확인을 위해 학번을 입력해 주세요.{% else %}같은 이름이 있어요. 학번을 입력해 주세요.{% endif %}
+      </p>
+      <div class="field">
+        <label for="student-id">학번</label>
+        {# inputmode="numeric": 휴대폰에서 숫자 키패드가 뜬다 #}
+        <input id="student-id" name="student_id" type="text" inputmode="numeric" pattern="[0-9]*"
+               maxlength="12" autocomplete="off" placeholder="예: 20231234">
+      </div>
+    </div>
+
+    <p class="error" id="error" role="alert"></p>
+    <button type="submit" id="submit">출석하기</button>
+  </form>
+
+  {# 번호표: 출석에 성공하면 보이는 부분. 4자리 난수가 크게 뜬다. #}
+  <section class="ticket" id="ticket" hidden aria-live="polite">
+    <p class="ticket-status" id="ticket-status">출석 완료</p>
+    <p class="ticket-code" id="ticket-code"></p>
+    <p class="ticket-name" id="ticket-name"></p>
+    <p class="ticket-hint">운영진이 확인을 요청하면 이 번호를 보여주세요.</p>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}<script src="/static/checkin.js"></script>{% endblock %}
