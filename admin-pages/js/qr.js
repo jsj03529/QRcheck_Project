@@ -1,27 +1,27 @@
-import { config } from './config.js';
-import { requireAdmin } from './auth.js';
-await requireAdmin();
-const $ = id => document.getElementById(id);
-function updateDate() { $('qr-date').textContent = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'full' }).format(new Date()); }
-updateDate(); setInterval(updateDate, 60000);
-let readyImage = null;
-function validUrl(value) { try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) ? url : null; } catch { return null; } }
-const target = validUrl(config.attendanceUrl);
-if (target) $('qr-address').textContent = target.href;
-if (target && config.qrImagePath) {
-  const image = new Image(); image.alt = '동아리 출석 웹사이트 QR코드';
-  image.onload = () => { readyImage = image; $('qr-frame').replaceChildren(image); $('download').disabled = false; $('qr-message').textContent = '인쇄 전에 휴대전화로 연결 주소를 확인해주세요.'; };
-  image.onerror = () => { $('qr-message').textContent = 'QR 이미지를 불러올 수 없습니다. 설정된 파일 경로를 확인해주세요.'; };
-  const imageUrl = new URL(config.qrImagePath, document.baseURI);
-  if (['http:', 'https:'].includes(imageUrl.protocol)) image.src = imageUrl.href;
-  else $('qr-message').textContent = '지원하지 않는 이미지 주소입니다.';
-} else { $('qr-message').textContent = '설정 전에는 안내 화면이 표시되며 이미지 다운로드는 비활성화됩니다.'; }
-$('download').addEventListener('click', async () => {
-  if (!readyImage) return;
+import { getJson } from './data.js';
+const $=id=>document.getElementById(id);
+let readyImage=null, lastUrl=null;
+async function refresh() {
   try {
-    const response = await fetch(readyImage.src); if (!response.ok) throw new Error();
-    const blob = await response.blob(); const url = URL.createObjectURL(blob);
-    const link = document.createElement('a'); link.href = url; link.download = `qrcheck-qr.${blob.type.includes('svg') ? 'svg' : blob.type.includes('jpeg') ? 'jpg' : 'png'}`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } catch { $('qr-message').textContent = '다운로드할 수 없습니다. 같은 폴더의 QR 이미지 파일을 사용하거나 이미지 서버의 CORS 설정을 확인해주세요.'; }
+    const data=await getJson('/api/admin/qr');
+    $('qr-date').textContent=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'full'}).format(new Date(`${data.date}T12:00:00+09:00`));
+    $('qr-address').textContent=data.url || '오늘은 활동일이 아닙니다.';
+    if(!data.session) { readyImage=null; lastUrl=null; $('download').disabled=true; $('qr-frame').textContent='오늘은 활동일이 아닙니다.'; $('qr-message').textContent='등록된 활동일이 있을 때 QR을 표시합니다.'; return; }
+    $('qr-message').textContent=`오늘은 ${data.session.qrSlot}번 QR · ${data.session.title}입니다. 로컬 주소는 이 컴퓨터에서 사용하세요.`;
+    if(data.url===lastUrl && readyImage) return;
+    readyImage=null; $('download').disabled=true; lastUrl=data.url;
+    const image=new Image(); image.alt=`오늘의 ${data.session.qrSlot}번 출석 QR코드`;
+    image.onload=()=>{if(lastUrl!==data.url)return; readyImage=image; $('qr-frame').replaceChildren(image); $('download').disabled=false;};
+    image.onerror=()=>{readyImage=null; lastUrl=null; $('qr-frame').textContent='QR 이미지를 불러오지 못했습니다.';};
+    image.src=`${data.imageUrl}?date=${data.date}&slot=${data.session.qrSlot}`;
+  } catch(error) {readyImage=null; lastUrl=null; $('download').disabled=true; $('qr-frame').textContent='QR 정보를 불러오지 못했습니다.'; $('qr-message').textContent=error.message;}
+}
+$('download').addEventListener('click',async()=>{
+  if(!readyImage)return;
+  try {
+    const response=await fetch(readyImage.src,{cache:'no-store'}); if(!response.ok)throw new Error();
+    const blob=await response.blob(); const url=URL.createObjectURL(blob); const link=document.createElement('a'); link.href=url; link.download='qrcheck-qr.svg'; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+  } catch {$('qr-message').textContent='이미지 다운로드에 실패했습니다.';}
 });
-$('print').addEventListener('click', () => window.print());
+$('print').addEventListener('click',()=>window.print());
+await refresh(); setInterval(refresh,10000);

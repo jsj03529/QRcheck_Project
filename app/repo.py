@@ -144,6 +144,18 @@ class MemoryRepo:
             session = self.add_session(day, start, start + timedelta(days=1, seconds=-1), "데모 활동일")
         return session
 
+    def find_session_for_admin(self, day: date) -> Session | None:
+        # 과거 조회만으로 데모 활동일을 만들지 않는다. 오늘 데모만 기존 규칙대로 준비한다.
+        if self.demo and day == datetime.now(self.tz).date():
+            return self.get_session_for_date(day)
+        return self.sessions.get(day)
+
+    def list_active_members(self) -> list[Member]:
+        return [m for m in self.members if m.is_active]
+
+    def list_attendance(self, session_id: int) -> list[Attendance]:
+        return [a for a in self.attendance if a.session_id == session_id]
+
     def find_members_by_name(self, name: str) -> list[Member]:
         return [m for m in self.members if m.name == name and m.is_active]
 
@@ -232,6 +244,24 @@ class SupabaseRepo:
         from supabase import create_client  # 데모 모드에서는 필요 없어서 여기서 불러온다
 
         self.db = create_client(url, service_role_key)
+
+    def find_session_for_admin(self, day: date) -> Session | None:
+        return self.get_session_for_date(day)
+
+    def _all_rows(self, table: str, fields: str, column: str, value) -> list[dict]:
+        rows = []
+        while True:
+            page = self.db.table(table).select(fields).eq(column, value).order("id").range(len(rows), len(rows) + 499).execute().data
+            rows.extend(page)
+            if not page:
+                return rows
+
+    def list_active_members(self) -> list[Member]:
+        return [Member(r["id"], r["name"], r["student_id"], r["is_active"])
+                for r in self._all_rows("members", "id,name,student_id,is_active", "is_active", True)]
+
+    def list_attendance(self, session_id: int) -> list[Attendance]:
+        return [_attendance(r) for r in self._all_rows("attendance", "id,session_id,member_id,status,checked_at", "session_id", session_id)]
 
     @staticmethod
     def _raise_duplicate(error: Exception) -> None:

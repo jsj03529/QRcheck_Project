@@ -32,6 +32,7 @@ from . import service
 from .config import Settings
 from .repo import build_repo
 from .tokens import slot_token
+from .admin import create_admin_router
 
 BASE_DIR = Path(__file__).parent
 DEVICE_COOKIE = "did"            # 휴대폰마다 붙이는 기기 번호를 저장하는 쿠키 이름
@@ -63,6 +64,7 @@ def create_app(settings: Settings | None = None, repo=None) -> FastAPI:
     repo = repo or build_repo(settings)
 
     app = FastAPI(title="QR 출석체크 회원 화면", docs_url="/docs" if settings.dev_mode else None, redoc_url=None)
+    app.include_router(create_admin_router(settings, repo))
     # /static/... 주소로 CSS, JS 파일을 그대로 내보낸다
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
     # Jinja2: HTML 파일 안의 {{ 변수 }} 자리에 값을 채워 넣어 주는 템플릿 엔진
