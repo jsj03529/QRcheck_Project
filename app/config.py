@@ -1,66 +1,64 @@
-"""
-[config.py] 설정 읽기
-
-서버가 켜질 때 .env 파일(또는 환경변수)에서 설정값을 읽어 Settings 하나로 묶는다.
-비밀값(Supabase 키, QR 비밀값)을 코드에 직접 쓰지 않고 .env에 두는 이유는
-GitHub에 코드를 올려도 비밀값은 올라가지 않게 하기 위해서다. (.env는 .gitignore에 들어 있음)
-
-다른 파일에서는 이렇게 쓴다:
-    settings = Settings.from_env()
-    settings.qr_secret   # QR 비밀값
-"""
+"""프로젝트 루트 .env 및 환경변수에서 서버 설정을 읽는다."""
 from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
-# .env 파일 내용을 환경변수로 불러온다. (.env가 없으면 아무 일도 안 함)
-load_dotenv()
+ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+load_dotenv(ENV_PATH)
 
 
 def _bool(value: str | None) -> bool:
-    """'true', '1', 'yes', 'on' 같은 글자를 True로 바꿔준다."""
     return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
 
 
-@dataclass(frozen=True)  # frozen=True: 한 번 만들면 값을 바꿀 수 없음 (실수로 덮어쓰기 방지)
+@dataclass(frozen=True)
 class Settings:
-    # 데이터를 어디에 저장할지
-    #   "memory"   = 데모 모드. 서버 메모리에 예시 데이터를 넣고 돌린다. 서버를 끄면 사라짐.
-    #   "supabase" = 실제 Supabase DB에 저장
+    # 직접 객체를 주입하는 테스트는 memory. 실제 실행의 기본값은 from_env의 supabase.
     data_backend: str = "memory"
-
-    # Supabase 접속 정보 (Supabase 대시보드 > Project Settings > API에서 복사)
     supabase_url: str = ""
-    # service_role 키: 모든 테이블을 읽고 쓸 수 있는 관리자 키. 서버에만 두고 절대 공개하지 않는다.
     supabase_key: str = ""
-
-    # QR 담당과 똑같이 맞춰야 하는 비밀값. QR 3장의 주소(토큰)가 이 값으로 만들어진다.
     qr_secret: str = "change-me"
-    # 돌려쓰는 QR 장수 (1번, 2번, 3번)
-    qr_slots: int = 3
-
-    # 날짜 계산 기준 시간대. "오늘"이 몇 월 며칠인지는 한국 시간으로 판단한다.
+    public_base_url: str = ""
+    auto_local_address: bool = False
     timezone: str = "Asia/Seoul"
-
-    # True면 동명이인이 아니어도 항상 학번을 받는다. (기본은 같은 이름이 있을 때만)
-    require_student_id: bool = False
-
-    # True면 개발용 테스트 QR 화면(/dev/qr)을 연다. 배포할 때는 반드시 False.
+    require_phone_last4: bool = False
     dev_mode: bool = False
+
+    def __post_init__(self):
+        if self.data_backend not in {"memory", "supabase"}:
+            raise ValueError("DATA_BACKEND는 memory 또는 supabase여야 합니다.")
+        ZoneInfo(self.timezone)
+        if self.public_base_url:
+            url = urlparse(self.public_base_url)
+            if (url.scheme not in {"http", "https"} or not url.hostname or url.username
+                    or url.password or url.query or url.fragment or url.hostname == "0.0.0.0"):
+                raise ValueError("PUBLIC_BASE_URL에는 http(s) 접속 주소를 입력하세요. 0.0.0.0은 접속 주소가 아닙니다.")
+        if self.data_backend == "supabase":
+            if not self.supabase_url or not self.supabase_key:
+                raise ValueError(".env의 SUPABASE_URL과 SUPABASE_SECRET_KEY(또는 SUPABASE_SERVICE_ROLE_KEY)를 설정해 주세요.")
+            if len(self.qr_secret) < 32 or self.qr_secret == "change-me":
+                raise ValueError("Supabase 모드의 QR_SECRET은 임의의 32글자 이상으로 설정해 주세요.")
 
     @classmethod
     def from_env(cls) -> "Settings":
-        """환경변수에서 값을 읽어 Settings를 만든다. 값이 없으면 위의 기본값을 쓴다."""
+        on_vercel = _bool(os.getenv("VERCEL"))
+        backend = os.getenv("DATA_BACKEND", "supabase").strip().lower()
+        if on_vercel and backend != "supabase":
+            raise ValueError("Vercel 배포는 DATA_BACKEND=supabase로 실행해야 합니다.")
         return cls(
-            data_backend=os.getenv("DATA_BACKEND", "memory").strip().lower(),
+            data_backend=backend,
             supabase_url=os.getenv("SUPABASE_URL", "").strip(),
-            supabase_key=os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip(),
+            supabase_key=(os.getenv("SUPABASE_SECRET_KEY", "") or os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")).strip(),
             qr_secret=os.getenv("QR_SECRET", "change-me").strip(),
-            qr_slots=int(os.getenv("QR_SLOTS", "3") or 3),
+            public_base_url=os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/"),
+            auto_local_address=_bool(os.getenv("AUTO_LOCAL_ADDRESS")) and not on_vercel,
             timezone=os.getenv("APP_TIMEZONE", "Asia/Seoul").strip(),
-            require_student_id=_bool(os.getenv("REQUIRE_STUDENT_ID")),
-            dev_mode=_bool(os.getenv("DEV_MODE")),
+            require_phone_last4=_bool(os.getenv("REQUIRE_PHONE_LAST4")),
+            dev_mode=_bool(os.getenv("DEV_MODE")) and not on_vercel,
         )

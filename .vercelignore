@@ -1,0 +1,21 @@
+# Only runtime sources/configuration are uploaded. Server secrets use Vercel env.
+*
+!app
+!app/**
+!requirements.txt
+!requirements.lock
+!.python-version
+!vercel.json
+!pyproject.toml
+app/**/__pycache__/**
+app/**/*.pyc
+.env
+.env.*
+.review
+.review/**
+.venv
+.venv/**
+.git
+.git/**
+.vercel
+.vercel/**

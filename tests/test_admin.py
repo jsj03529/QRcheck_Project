@@ -9,8 +9,8 @@ from app.config import Settings
 from app.repo import MemoryRepo, Attendance, SupabaseRepo
 
 
-def setup(dev=True, demo=True, client_host="127.0.0.1"):
-    settings = Settings(dev_mode=dev, qr_secret="test-secret")
+def setup(dev=True, demo=True, client_host="127.0.0.1", **overrides):
+    settings = Settings(dev_mode=dev, qr_secret="test-secret", **overrides)
     repo = MemoryRepo(demo=demo)
     client = TestClient(create_app(settings, repo), base_url="http://127.0.0.1", client=(client_host, 12345))
     return client, repo
@@ -33,8 +33,10 @@ def test_qr_checkin_admin_shared_repo_and_duplicate():
     row = next(r for r in data['rows'] if r['name'] == '김준혁')
     assert row['studentId'] == '20231234' and row['status'] == 'present' and row['time']
     assert row['checkedAt'].endswith('+09:00')
-    assert len(repo.attendance) == 1
+    assert len(repo.list_attendance(qr['session']['id'])) == 1
+    assert data['rate'] == 20
     assert 'confirm_code' not in str(data) and 'device_id' not in str(data)
+    assert 'phone_last4' not in str(data) and 'phoneLast4' not in str(data)
     assert 'test-secret' not in str(qr)
 
 
@@ -45,7 +47,9 @@ def test_states_missing_day_and_inactive_member():
     for i, status in enumerate(['absent', 'excused']):
         repo.attendance.append(Attendance(100+i, session.id, repo.members[i].id, status, None, None, None))
     data = client.get('/api/admin/attendance', params={'date': qr['date']}).json()
-    assert data['counts'] == dict(total=5, present=0, pending=3, absent=1, excused=1, no_session=0)
+    assert data['counts'] == dict(total=5, present=0, pending=5, absent=0, no_session=0)
+    assert 'excused' not in str(data)
+    assert data['rate'] == 0
     assert all(r['time'] is None for r in data['rows'])
     before = len(repo.sessions)
     missing = client.get('/api/admin/attendance?date=2000-01-01').json()

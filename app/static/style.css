@@ -104,7 +104,7 @@ button[type="submit"] {
 }
 button[type="submit"]:disabled { opacity: 0.6; cursor: progress; }
 
-/* ------------------------------------------------------------ 번호표 */
+/* ------------------------------------------------------------ 출석 완료 */
 .ticket {
   margin-top: 32px;
   background: var(--board);
@@ -112,28 +112,13 @@ button[type="submit"]:disabled { opacity: 0.6; cursor: progress; }
   border-radius: 20px;
   padding: 28px 24px 26px;
   text-align: center;
-  -webkit-mask: radial-gradient(circle 13px at 0 62%, transparent 98%, #000) left / 51% 100% no-repeat,
-                radial-gradient(circle 13px at 100% 62%, transparent 98%, #000) right / 51% 100% no-repeat;
-          mask: radial-gradient(circle 13px at 0 62%, transparent 98%, #000) left / 51% 100% no-repeat,
-                radial-gradient(circle 13px at 100% 62%, transparent 98%, #000) right / 51% 100% no-repeat;
 }
-.ticket-status { color: #fff; font-size: 20px; font-weight: 600; }
-.ticket-code {
-  font-family: var(--dots);
-  font-weight: 900;
-  font-size: 96px;
-  line-height: 1.05;
-  margin: 14px 0 10px;
-  letter-spacing: 0.04em;
-  font-variant-numeric: tabular-nums;
-}
+.ticket-status { color: #fff; font-size: 28px; font-weight: 600; }
 .ticket-name {
   color: var(--led-soft);
   font-size: 17px;
-  padding-bottom: 18px;
-  border-bottom: 2px dashed var(--board-line);
+  margin-top: 12px;
 }
-.ticket-hint { margin-top: 18px; color: #D5DCE2; font-size: 15px; }
 .ticket.is-shown { animation: ticket-in 420ms cubic-bezier(.2, .8, .2, 1); }
 @keyframes ticket-in {
   from { opacity: 0; transform: translateY(16px) scale(.98); }
